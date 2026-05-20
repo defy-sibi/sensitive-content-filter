@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Twitter Content Filter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 320px;
+      font-family: 'Courier New', monospace;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      padding: 0;
+    }
+
+    .header {
+      background: #111;
+      border-bottom: 1px solid #1d9bf0;
+      padding: 14px 16px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-icon { font-size: 20px; }
+
+    .header-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #fff;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .header-sub {
+      font-size: 10px;
+      color: #555;
+      margin-top: 1px;
+    }
+
+    .master-toggle {
+      margin-left: auto;
+    }
+
+    .body { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+    .section-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #444;
+      margin-bottom: 4px;
+    }
+
+    .card {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .row + .row { margin-top: 8px; }
+
+    .row-label { font-size: 12px; color: #bbb; }
+    .row-sub { font-size: 10px; color: #555; margin-top: 1px; }
+
+    /* Toggle switch */
+    .toggle { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; inset: 0;
+      background: #2a2a2a;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border: 1px solid #333;
+    }
+    .toggle-slider:before {
+      content: "";
+      position: absolute;
+      width: 14px; height: 14px;
+      left: 3px; top: 2px;
+      background: #555;
+      border-radius: 50%;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .toggle input:checked + .toggle-slider { background: #1d4060; border-color: #1d9bf0; }
+    .toggle input:checked + .toggle-slider:before { transform: translateX(16px); background: #1d9bf0; }
+
+    /* Slider */
+    .slider-wrap { width: 100%; margin-top: 6px; }
+    input[type="range"] {
+      width: 100%;
+      height: 3px;
+      -webkit-appearance: none;
+      background: #222;
+      border-radius: 2px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      background: #1d9bf0;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9px;
+      color: #444;
+      margin-top: 3px;
+    }
+    .slider-value {
+      font-size: 11px;
+      color: #1d9bf0;
+      font-weight: bold;
+      text-align: right;
+      margin-top: 2px;
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: #0d0d0d;
+      border: 1px solid #1a1a1a;
+      border-radius: 4px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .stat-num { font-size: 18px; font-weight: bold; color: #1d9bf0; }
+    .stat-label { font-size: 9px; color: #444; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* Keywords textarea */
+    textarea {
+      width: 100%;
+      background: #0d0d0d;
+      border: 1px solid #222;
+      border-radius: 4px;
+      color: #bbb;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      padding: 6px 8px;
+      resize: vertical;
+      min-height: 64px;
+      outline: none;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+    textarea:focus { border-color: #1d9bf0; }
+
+    .save-btn {
+      width: 100%;
+      padding: 8px;
+      background: #1d9bf0;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      transition: background 0.15s;
+    }
+    .save-btn:hover { background: #1a8cd8; }
+    .save-btn:active { background: #1579c0; }
+
+    .model-status {
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 3px;
+      text-align: center;
+    }
+    .model-status.ok { background: #0d2b0d; color: #4caf50; border: 1px solid #1a4a1a; }
+    .model-status.warn { background: #2b1a0d; color: #ff9800; border: 1px solid #4a2e0d; }
+
+    .footer {
+      padding: 8px 16px;
+      border-top: 1px solid #181818;
+      font-size: 9px;
+      color: #333;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-icon">🛡️</span>
+  <div>
+    <div class="header-title">Twitter Filter</div>
+    <div class="header-sub">AI-powered content shield</div>
+  </div>
+  <label class="toggle master-toggle" title="Enable/disable all filtering">
+    <input type="checkbox" id="masterToggle" checked>
+    <span class="toggle-slider"></span>
+  </label>
+</div>
+
+<div class="body">
+
+  <!-- Stats -->
+  <div>
+    <div class="section-label">Session stats</div>
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-num" id="statImage">—</div>
+        <div class="stat-label">Images</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statKeyword">—</div>
+        <div class="stat-label">Keywords</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statAccount">—</div>
+        <div class="stat-label">Accounts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Model status -->
+  <div id="modelStatus" class="model-status warn">⚠ Model not detected — see README</div>
+
+  <!-- Filter toggles -->
+  <div>
+    <div class="section-label">Filters</div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="row-label">AI Image Filter</div>
+          <div class="row-sub">NSFWJS real-time detection</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="imageFilter" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="row">
+        <div>
+          <div class="row-label">Keyword Filter</div>
+          <div class="row-sub">Text + hashtag scanning</div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="keywordFilter" checked>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thresholds -->
+  <div>
+    <div class="section-label">AI Sensitivity</div>
+    <div class="card">
+      <div class="row-label">NSFW threshold <span class="slider-value" id="nsfwVal">0.60</span></div>
+      <div class="row-sub">Combined porn+hentai+sexy score</div>
+      <div class="slider-wrap">
+        <input type="range" id="nsfwThreshold" min="0.3" max="0.95" step="0.05" value="0.6">
+        <div class="slider-labels"><span>Strict</span><span>Lenient</span></div>
+      </div>
+
+      <div class="row-label" style="margin-top:10px">Blur intensity <span class="slider-value" id="blurVal">12px</span></div>
+      <div class="slider-wrap">
+        <input type="range" id="blurAmount" min="4" max="24" step="2" value="12">
+        <div class="slider-labels"><span>Light</span><span>Heavy</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keywords -->
+  <div>
+    <div class="section-label">Blocked keywords (one per line)</div>
+    <textarea id="keywords" placeholder="onlyfans&#10;nsfw&#10;18+"></textarea>
+  </div>
+
+  <!-- Blocked accounts -->
+  <div>
+    <div class="section-label">Blocked accounts (one @handle per line)</div>
+    <textarea id="blockedAccounts" placeholder="@example_account" style="min-height:48px;"></textarea>
+  </div>
+
+  <button class="save-btn" id="saveBtn">Save settings</button>
+
+</div>
+
+<div class="footer">Changes apply immediately on active Twitter tabs</div>
+
+<script src="dist/popup.js"></script>
+</body>
+</html>

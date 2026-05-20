@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="vendor/tf.min.js"></script>
+  <script src="vendor/nsfwjs.min.js"></script>
+</head>
+<body>
+  <img id="testImg" 
+    src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/PNG_transparency_demonstration_1.png/280px-PNG_transparency_demonstration_1.png" 
+    crossorigin="anonymous">
+  <pre id="out">Loading model...</pre>
+
+  <script>
+    (async () => {
+      const out = document.getElementById("out");
+      try {
+        const model = await nsfwjs.load("models/model.json");
+        out.textContent = "Model loaded ✓\nClassifying...";
+        const img = document.getElementById("testImg");
+        img.onload = async () => {
+          const predictions = await model.classify(img);
+          out.textContent = JSON.stringify(predictions, null, 2);
+        };
+        if (img.complete) img.onload();
+      } catch (err) {
+        out.textContent = "Error: " + err.message;
+      }
+    })();
+  </script>
+</body>
+</html>
