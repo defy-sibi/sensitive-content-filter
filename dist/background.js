@@ -30,4 +30,15 @@
       console.log("[TwitterFilter] Default settings saved.");
     }
   });
+  browser.webRequest.onHeadersReceived.addListener(
+    (details) => {
+      const headers = details.responseHeaders.filter(
+        (h) => h.name.toLowerCase() !== "access-control-allow-origin"
+      );
+      headers.push({ name: "Access-Control-Allow-Origin", value: "*" });
+      return { responseHeaders: headers };
+    },
+    { urls: ["*://pbs.twimg.com/*"] },
+    ["blocking", "responseHeaders"]
+  );
 })();

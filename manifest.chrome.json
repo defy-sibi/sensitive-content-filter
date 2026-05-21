@@ -1,0 +1,54 @@
+{
+  "manifest_version": 3,
+  "name": "Cleanse My Feed",
+  "version": "1.0.0",
+  "description": "AI-powered NSFW content filter for Twitter/X",
+
+  "permissions": [
+    "storage",
+    "declarativeNetRequest"
+  ],
+
+  "host_permissions": [
+    "*://pbs.twimg.com/*",
+    "*://twitter.com/*",
+    "*://x.com/*"
+  ],
+
+  "content_scripts": [
+    {
+      "matches": ["*://twitter.com/*", "*://x.com/*"],
+      "js": ["dist/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "96": "icons/icon96.png"
+    }
+  },
+
+  "background": {
+    "service_worker": "dist/background.js"
+  },
+
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cors_rules",
+        "enabled": true,
+        "path": "rules/cors.json"
+      }
+    ]
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["models/*"],
+      "matches": ["*://twitter.com/*", "*://x.com/*"]
+    }
+  ]
+}

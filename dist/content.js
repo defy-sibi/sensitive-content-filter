@@ -69942,11 +69942,9 @@ return a / b;`;
       imageFilterEnabled: true,
       keywordFilterEnabled: true,
       nsfwThreshold: 0.6,
-      // Combined score (porn + sexy + hentai) above this = blur
+      // Combined score (porn + sexy + hentai) above this = hide
       sexyThreshold: 0.75,
-      // Standalone "sexy" threshold (less aggressive)
-      blurAmount: 12,
-      // px
+      // Standalone "sexy" threshold
       keywords: [
         "onlyfans",
         "nsfw",
@@ -69961,18 +69959,15 @@ return a / b;`;
         "erotic"
       ],
       blockedAccounts: []
-      // Twitter @handles to always blur
     };
     let settings = { ...DEFAULT_SETTINGS };
     let model2 = null;
     let modelLoading = false;
-    let processedTweets = /* @__PURE__ */ new WeakSet();
+    const processedTweets = /* @__PURE__ */ new WeakSet();
     async function loadSettings() {
       return new Promise((resolve) => {
         browser.storage.local.get("settings", (result) => {
-          if (result.settings) {
-            settings = { ...DEFAULT_SETTINGS, ...result.settings };
-          }
+          if (result.settings) settings = { ...DEFAULT_SETTINGS, ...result.settings };
           resolve();
         });
       });
@@ -69980,9 +69975,6 @@ return a / b;`;
     browser.runtime.onMessage.addListener((msg) => {
       if (msg.type === "SETTINGS_UPDATE") {
         settings = { ...settings, ...msg.settings };
-      }
-      if (msg.type === "GET_STATS") {
-        browser.runtime.sendMessage({ type: "STATS", stats: getStats() });
       }
     });
     async function loadModel2() {
@@ -69993,7 +69985,6 @@ return a / b;`;
         console.log("[TwitterFilter] NSFWJS model loaded \u2713");
       } catch (err) {
         console.error("[TwitterFilter] Failed to load model:", err);
-        console.warn("[TwitterFilter] Image filtering disabled. See README for model setup.");
       }
       modelLoading = false;
     }
@@ -70007,16 +69998,13 @@ return a / b;`;
           corsImg.onload = resolve;
           corsImg.onerror = reject;
         });
-        console.log("[TwitterFilter] Classifying:", imgElement.src);
         const predictions = await model2.classify(corsImg);
-        console.log("[TwitterFilter] Predictions:", predictions);
         const scores = {};
         predictions.forEach((p2) => {
           scores[p2.className] = p2.probability;
         });
         return scores;
-      } catch (err) {
-        console.error("[TwitterFilter] Classification error:", err);
+      } catch {
         return null;
       }
     }
@@ -70028,12 +70016,13 @@ return a / b;`;
       return false;
     }
     const stats = { keywordBlocked: 0, imageBlocked: 0, accountBlocked: 0 };
-    function getStats() {
-      return { ...stats };
+    function recordStat(type) {
+      stats[type]++;
+      browser.storage.local.set({ stats });
     }
-    function containsBlockedKeyword(tweetText) {
+    function containsBlockedKeyword(text) {
       if (!settings.keywordFilterEnabled) return false;
-      const lower = tweetText.toLowerCase();
+      const lower = text.toLowerCase();
       return settings.keywords.some((kw) => lower.includes(kw.toLowerCase()));
     }
     function isBlockedAccount(tweetElement) {
@@ -70048,98 +70037,51 @@ return a / b;`;
       return false;
     }
     function getTweetText(tweetElement) {
-      const textEl = tweetElement.querySelector('[data-testid="tweetText"]');
-      return textEl ? textEl.innerText : "";
+      return tweetElement.querySelector('[data-testid="tweetText"]')?.innerText || "";
     }
     function getTweetImages(tweetElement) {
-      const all4 = tweetElement.querySelectorAll("img");
-      const media = tweetElement.querySelectorAll(
+      return Array.from(tweetElement.querySelectorAll(
         'img[src*="pbs.twimg.com/media"], img[src*="pbs.twimg.com/ext_tw_video_thumb"], img[src*="pbs.twimg.com/amplify_video_thumb"]'
-      );
-      console.log("[TwitterFilter] All imgs:", all4.length, "Media imgs:", media.length);
-      return Array.from(media);
+      ));
     }
-    function applyBlur(tweetElement, reason) {
+    function hideTweet(tweetElement) {
       if (tweetElement.dataset.filtered) return;
       tweetElement.dataset.filtered = "true";
-      tweetElement.dataset.filterReason = reason;
-      const wrapper = document.createElement("div");
-      wrapper.className = "tcf-blur-wrapper";
-      wrapper.style.cssText = `
-      position: relative;
-      filter: blur(${settings.blurAmount}px);
-      transition: filter 0.3s ease;
-      pointer-events: none;
-      user-select: none;
-    `;
-      const overlay = document.createElement("div");
-      overlay.className = "tcf-overlay";
-      overlay.style.cssText = `
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 10;
-      pointer-events: all;
-      cursor: pointer;
-      gap: 6px;
-    `;
-      overlay.innerHTML = `
-      <span style="font-size:11px;color:#888;font-family:system-ui;background:rgba(255,255,255,0.85);padding:4px 10px;border-radius:12px;backdrop-filter:blur(4px);">
-        \u{1F6E1}\uFE0F Filtered \xB7 <strong style="color:#1d9bf0">${reason}</strong> \xB7 Click to reveal
-      </span>
-    `;
-      overlay.addEventListener("click", (e) => {
-        e.stopPropagation();
-        wrapper.style.filter = "none";
-        wrapper.style.pointerEvents = "all";
-        wrapper.style.userSelect = "auto";
-        overlay.remove();
-        tweetElement.dataset.revealed = "true";
-      });
-      const tweetArticle = tweetElement.querySelector("article") || tweetElement;
-      tweetArticle.style.position = "relative";
-      tweetArticle.appendChild(overlay);
-      tweetArticle.style.filter = `blur(${settings.blurAmount}px)`;
-      tweetArticle.style.transition = "filter 0.3s ease";
-      tweetArticle.style.filter = "none";
-      tweetArticle.style.position = "relative";
-      const container = document.createElement("div");
-      container.style.position = "relative";
-      tweetArticle.parentNode.insertBefore(container, tweetArticle);
-      const blurInner = document.createElement("div");
-      blurInner.style.cssText = `filter: blur(${settings.blurAmount}px); pointer-events:none; user-select:none;`;
-      container.appendChild(blurInner);
-      blurInner.appendChild(tweetArticle);
-      container.appendChild(overlay);
-      tweetElement.dataset.filteredContainer = "true";
+      tweetElement.style.display = "none";
     }
     async function processTweet(tweetElement) {
-      console.log("[TwitterFilter] processTweet called", tweetElement);
       if (!settings.enabled) return;
       if (processedTweets.has(tweetElement)) return;
       if (tweetElement.dataset.filtered) return;
       processedTweets.add(tweetElement);
       if (isBlockedAccount(tweetElement)) {
-        stats.accountBlocked++;
-        applyBlur(tweetElement, "Blocked account");
+        recordStat("accountBlocked");
+        hideTweet(tweetElement);
         return;
       }
-      const text = getTweetText(tweetElement);
-      if (containsBlockedKeyword(text)) {
-        stats.keywordBlocked++;
-        applyBlur(tweetElement, "Keyword match");
+      if (containsBlockedKeyword(getTweetText(tweetElement))) {
+        recordStat("keywordBlocked");
+        hideTweet(tweetElement);
         return;
       }
       if (!settings.imageFilterEnabled || !model2) return;
       let images = getTweetImages(tweetElement);
       if (images.length === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 2e3));
+        await new Promise((resolve) => {
+          const imgObserver = new MutationObserver(() => {
+            if (getTweetImages(tweetElement).length > 0) {
+              imgObserver.disconnect();
+              resolve();
+            }
+          });
+          imgObserver.observe(tweetElement, { childList: true, subtree: true });
+          setTimeout(() => {
+            imgObserver.disconnect();
+            resolve();
+          }, 5e3);
+        });
         images = getTweetImages(tweetElement);
       }
-      console.log("[TwitterFilter] Images found:", images.length, images.map((i) => i.src));
       for (const img of images) {
         if (!img.complete) {
           await new Promise((resolve) => {
@@ -70148,11 +70090,9 @@ return a / b;`;
           });
         }
         const scores = await classifyImage(img);
-        console.log("[TwitterFilter] isNSFW result:", isNSFW(scores), scores);
         if (isNSFW(scores)) {
-          stats.imageBlocked++;
-          const topClass = scores ? Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0] : "NSFW";
-          applyBlur(tweetElement, `AI: ${topClass}`);
+          recordStat("imageBlocked");
+          hideTweet(tweetElement);
           return;
         }
       }
@@ -70171,8 +70111,7 @@ return a / b;`;
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         for (const node of mutation.addedNodes) {
-          const tweets = findTweetRoots(node);
-          tweets.forEach((tweet) => processTweet(tweet));
+          findTweetRoots(node).forEach((tweet) => processTweet(tweet));
         }
       }
     });
@@ -70185,16 +70124,13 @@ return a / b;`;
     }).observe(document, { subtree: true, childList: true });
     function scanExistingTweets() {
       document.querySelectorAll('[data-testid="tweet"]').forEach((el) => {
-        const root = el.closest('[data-testid="cellInnerDiv"]') || el;
-        processTweet(root);
+        processTweet(el.closest('[data-testid="cellInnerDiv"]') || el);
       });
     }
     await loadSettings();
     observer.observe(document.body, { childList: true, subtree: true });
     scanExistingTweets();
-    if (settings.imageFilterEnabled) {
-      loadModel2();
-    }
+    if (settings.imageFilterEnabled) loadModel2();
     console.log("[TwitterFilter] Content script running \u2713");
   })();
 })();
